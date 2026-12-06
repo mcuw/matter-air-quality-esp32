@@ -16,9 +16,11 @@ permissions:
 
 env:
   IDF_TARGET: esp32c6
-  # esp-matter branch/tag/commit to build against.
-  # release/v1.4 requires ESP-IDF v5.4.1 (see container image below).
-  ESP_MATTER_REF: release/v1.4
+  # esp-matter commit to build against: main as of 2025-06-13, the API
+  # level this code was written for (cluster config `features` /
+  # `feature_flags`). Neither release/v1.4 nor v1.4.2/v1.5 match it.
+  # Requires ESP-IDF v5.4.1 (see container image below).
+  ESP_MATTER_REF: d25e5de7c976ad7efb7965e50f674ac3115f1bb9
   ESP_MATTER_PATH: /opt/espressif/esp-matter
 
 jobs:
