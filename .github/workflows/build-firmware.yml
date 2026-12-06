@@ -32,7 +32,8 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends \
-            git wget curl unzip pkg-config ninja-build \
+            git wget curl unzip pkg-config ninja-build build-essential \
+            python3-dev python3-venv libffi-dev \
             autoconf automake libtool \
             libglib2.0-dev libdbus-1-dev libavahi-client-dev libssl-dev \
             libgirepository1.0-dev libcairo2-dev libreadline-dev
