@@ -41,7 +41,7 @@ jobs:
             python3-dev python3-venv libffi-dev libssl-dev
 
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           # Full history + tags so `git describe` yields a proper version
           fetch-depth: 0
@@ -51,7 +51,7 @@ jobs:
 
       - name: Restore esp-matter cache
         id: esp-matter-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.ESP_MATTER_PATH }}
           key: esp-matter-${{ env.ESP_MATTER_REF }}-${{ env.IDF_IMAGE }}-v${{ env.ESP_MATTER_CACHE_VERSION }}
@@ -91,7 +91,7 @@ jobs:
       # Save right after setup so the cache is kept even if the firmware build fails
       - name: Save esp-matter cache
         if: steps.esp-matter-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ${{ env.ESP_MATTER_PATH }}
           key: ${{ steps.esp-matter-cache.outputs.cache-primary-key }}
@@ -144,13 +144,13 @@ jobs:
           ls -l dist
 
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: firmware-${{ env.IDF_TARGET }}
           path: dist/*
 
       - name: Attach binaries to release
         if: github.event_name == 'release'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: dist/*
