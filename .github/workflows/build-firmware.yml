@@ -60,6 +60,10 @@ jobs:
           git submodule update --init --depth=1
           cd connectedhomeip/connectedhomeip
           ./scripts/checkout_submodules.py --platform esp32 linux --shallow
+          # Newer googleapis-common-protos (>=1.75) require protobuf>=6, which
+          # conflicts with pigweed's protobuf~=5.28.2 pin at this commit.
+          # Pin it to the version pigweed itself uses.
+          echo "googleapis-common-protos==1.65.0" >> scripts/setup/constraints.txt
           echo "esp-matter: $(git -C "$ESP_MATTER_PATH" rev-parse --short HEAD)"
 
       - name: Install esp-matter
