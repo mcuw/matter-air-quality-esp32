@@ -28,7 +28,13 @@ env:
 
 jobs:
   build:
+    name: build (${{ matrix.flash_size }} flash)
     runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each entry uses sdkconfig.flash_<size> + its partition table
+        flash_size: [4mb, 8mb, 16mb]
     container:
       image: espressif/idf:v5.4.1  # keep in sync with env.IDF_IMAGE
 
@@ -123,20 +129,24 @@ jobs:
           export IDF_PATH_FORCE=1
           . "$IDF_PATH/export.sh"
           . "$ESP_MATTER_PATH/export.sh"
-          idf.py set-target "$IDF_TARGET"
+          DEFAULTS="sdkconfig.defaults;sdkconfig.flash_${{ matrix.flash_size }}"
+          idf.py -D SDKCONFIG_DEFAULTS="$DEFAULTS" set-target "$IDF_TARGET"
           idf.py \
+            -D SDKCONFIG_DEFAULTS="$DEFAULTS" \
             -DCLI_PROJECT_VER="${{ steps.version.outputs.version }}" \
             -DCLI_PROJECT_VER_NUMBER="${{ steps.version.outputs.version_number }}" \
             build
           idf.py merge-bin
+          grep -E '^CONFIG_ESPTOOLPY_FLASHSIZE=|^CONFIG_PARTITION_TABLE_CUSTOM_FILENAME=' sdkconfig
 
       - name: Collect artifacts
         shell: bash
         run: |
-          NAME="matter-air-quality-${IDF_TARGET}-${{ steps.version.outputs.version }}"
+          NAME="matter-air-quality-${IDF_TARGET}-${{ matrix.flash_size }}-${{ steps.version.outputs.version }}"
           mkdir -p dist
           cp build/merged-binary.bin             "dist/${NAME}-merged.bin"
           cp build/matter-air-quality.bin        "dist/${NAME}-app.bin"
+          cp build/matter-air-quality-ota.bin    "dist/${NAME}-ota.bin"
           cp build/bootloader/bootloader.bin     "dist/${NAME}-bootloader.bin"
           cp build/partition_table/partition-table.bin "dist/${NAME}-partition-table.bin"
           cp build/ota_data_initial.bin          "dist/${NAME}-ota-data-initial.bin" 2>/dev/null || true
@@ -146,7 +156,7 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: firmware-${{ env.IDF_TARGET }}
+          name: firmware-${{ env.IDF_TARGET }}-${{ matrix.flash_size }}
           path: dist/*
 
       - name: Attach binaries to release

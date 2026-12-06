@@ -417,7 +417,24 @@ The firmware is built automatically by GitHub Actions (`.github/workflows/build-
 - Every push to the `build` branch uploads the binaries as a workflow artifact named `firmware-esp32c6` (Actions → select the run → *Artifacts*).
 - Every published GitHub release (e.g. tag `v1.0.0`) attaches the binaries to the release. The tag is used as firmware version and to derive the Matter OTA software version number (`v1.2.3` → `10203`).
 
-The following files are produced:
+The firmware is built in three flash size variants: `4mb`, `8mb` (ESP32-C6-DevKitC-1-N8) and `16mb`. Choose the variant matching the flash chip of your board — the size is part of every file name (e.g. `matter-air-quality-esp32c6-8mb-v1.0.0-merged.bin`) and of the artifact name (`firmware-esp32c6-8mb`). The variants differ only in the partition table: larger flash gives larger OTA app slots.
+
+| Variant | Partition table | OTA app slot size |
+|---|---|---|
+| `4mb` | `partitions.csv` | 1.875 MB |
+| `8mb` | `partitions_8mb.csv` | 3.875 MB |
+| `16mb` | `partitions_16mb.csv` | 7.875 MB |
+
+To build a variant locally:
+
+```
+idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.flash_8mb" set-target esp32c6
+idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.flash_8mb" build
+```
+
+Without `SDKCONFIG_DEFAULTS` the 4 MB layout is used.
+
+The following files are produced per variant:
 
 | File | Contents | Flash offset |
 |---|---|---|
@@ -426,6 +443,7 @@ The following files are produced:
 | `…-partition-table.bin` | Flash layout from `partitions.csv` (NVS, OTA slots, …) | `0xC000` |
 | `…-ota-data-initial.bin` | Tells the bootloader which OTA slot to boot (initially `ota_0`) | `0x1D000` |
 | `…-app.bin` | The application firmware itself | `0x20000` |
+| `…-ota.bin` | The application with a Matter OTA header (VID, PID, version) — for Matter OTA updates, not for flashing | – |
 | `…-flasher_args.json` | Offsets and flash settings for the individual files above | – |
 
 ### Flashing the merged image
@@ -434,11 +452,11 @@ For a first-time installation, erase the flash and write the merged image at off
 
 ```
 esptool.py --chip esp32c6 erase_flash
-esptool.py --chip esp32c6 write_flash 0x0 matter-air-quality-esp32c6-v1.0.0-merged.bin
+esptool.py --chip esp32c6 write_flash 0x0 matter-air-quality-esp32c6-8mb-v1.0.0-merged.bin
 ```
 
 `erase_flash` also removes existing Matter commissioning data stored in NVS. Alternatively, you can flash the merged image from the browser using [ESP Launchpad / esptool-js](https://espressif.github.io/esptool-js/) at offset `0x0`.
 
-To update only the application while keeping the commissioning data, flash `…-app.bin` at `0x20000`. The `…-app.bin` file is also the image used for Matter OTA updates.
+To update only the application while keeping the commissioning data, flash `…-app.bin` at `0x20000`. For Matter OTA updates, provide the `…-ota.bin` file of the same flash size variant to an OTA provider. Its software version is derived from the release tag and must be higher than the version running on the device.
 
 Note: The firmware uses Espressif's test device attestation certificates. Controllers such as Apple Home, Google Home or Home Assistant will show an "uncertified device" warning during commissioning, which you have to confirm. The pairing code is printed on the serial console at startup.
