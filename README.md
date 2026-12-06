@@ -441,7 +441,7 @@ The following files are produced per variant:
 | `…-merged.bin` | **All parts below combined into a single image — use this one for flashing** | `0x0` |
 | `…-bootloader.bin` | Second-stage bootloader that starts the application | `0x0` |
 | `…-partition-table.bin` | Flash layout from `partitions.csv` (NVS, OTA slots, …) | `0xC000` |
-| `…-ota-data-initial.bin` | Tells the bootloader which OTA slot to boot (initially `ota_0`) | `0x1D000` |
+| `…-ota-data-initial.bin` | Tells the bootloader which OTA slot to boot (initially `ota_0`) | `0x1C000` |
 | `…-app.bin` | The application firmware itself | `0x20000` |
 | `…-ota.bin` | The application with a Matter OTA header (VID, PID, version) — for Matter OTA updates, not for flashing | – |
 | `…-flasher_args.json` | Offsets and flash settings for the individual files above | – |
