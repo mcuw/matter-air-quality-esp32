@@ -409,3 +409,36 @@ CONFIG_SUPPORT_TVOC_CONCENTRATION_MEASUREMENT_CLUSTER=y
 I have included all the source files in this repo, so just copy the source files files to your project.
 
 ## Build and Flash your project
+
+### Prebuilt firmware from GitHub Actions
+
+The firmware is built automatically by GitHub Actions (`.github/workflows/build-firmware.yml`):
+
+- Every push to the `build` branch uploads the binaries as a workflow artifact named `firmware-esp32c6` (Actions → select the run → *Artifacts*).
+- Every published GitHub release (e.g. tag `v1.0.0`) attaches the binaries to the release. The tag is used as firmware version and to derive the Matter OTA software version number (`v1.2.3` → `10203`).
+
+The following files are produced:
+
+| File | Contents | Flash offset |
+|---|---|---|
+| `…-merged.bin` | **All parts below combined into a single image — use this one for flashing** | `0x0` |
+| `…-bootloader.bin` | Second-stage bootloader that starts the application | `0x0` |
+| `…-partition-table.bin` | Flash layout from `partitions.csv` (NVS, OTA slots, …) | `0xC000` |
+| `…-ota-data-initial.bin` | Tells the bootloader which OTA slot to boot (initially `ota_0`) | `0x1D000` |
+| `…-app.bin` | The application firmware itself | `0x20000` |
+| `…-flasher_args.json` | Offsets and flash settings for the individual files above | – |
+
+### Flashing the merged image
+
+For a first-time installation, erase the flash and write the merged image at offset `0x0`:
+
+```
+esptool.py --chip esp32c6 erase_flash
+esptool.py --chip esp32c6 write_flash 0x0 matter-air-quality-esp32c6-v1.0.0-merged.bin
+```
+
+`erase_flash` also removes existing Matter commissioning data stored in NVS. Alternatively, you can flash the merged image from the browser using [ESP Launchpad / esptool-js](https://espressif.github.io/esptool-js/) at offset `0x0`.
+
+To update only the application while keeping the commissioning data, flash `…-app.bin` at `0x20000`. The `…-app.bin` file is also the image used for Matter OTA updates.
+
+Note: The firmware uses Espressif's test device attestation certificates. Controllers such as Apple Home, Google Home or Home Assistant will show an "uncertified device" warning during commissioning, which you have to confirm. The pairing code is printed on the serial console at startup.
