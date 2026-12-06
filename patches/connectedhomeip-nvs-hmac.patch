@@ -1,0 +1,31 @@
+diff --git a/src/platform/ESP32/ConfigurationManagerImpl.cpp b/src/platform/ESP32/ConfigurationManagerImpl.cpp
+index 7b7055d4de..c026d1fa9b 100644
+--- a/src/platform/ESP32/ConfigurationManagerImpl.cpp
++++ b/src/platform/ESP32/ConfigurationManagerImpl.cpp
+@@ -72,6 +72,18 @@ CHIP_ERROR ConfigurationManagerImpl::Init()
+     nvs_sec_cfg_t cfg = {};
+     esp_err_t esp_err = ESP_FAIL;
+ 
++#if CONFIG_NVS_SEC_KEY_PROTECT_USING_HMAC
++    // HMAC-based scheme: the NVS keys are derived from the HMAC key in eFuse,
++    // no nvs_keys partition is used. nvs_flash_init() (called by the app before
++    // Matter starts) generates the eFuse key on first boot if required.
++    esp_err = nvs_flash_read_security_cfg_v2(nvs_flash_get_default_security_scheme(), &cfg);
++    if (esp_err != ESP_OK)
++    {
++        ChipLogError(DeviceLayer, "Failed to read NVS security cfg (HMAC scheme), err:0x%02x", esp_err);
++        err = MapConfigError(esp_err);
++        SuccessOrExit(err);
++    }
++#else
+     const esp_partition_t * key_part = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_NVS_KEYS, NULL);
+     if (key_part == NULL)
+     {
+@@ -94,6 +106,7 @@ CHIP_ERROR ConfigurationManagerImpl::Init()
+         err = MapConfigError(esp_err);
+         SuccessOrExit(err);
+     }
++#endif // CONFIG_NVS_SEC_KEY_PROTECT_USING_HMAC
+ 
+     // Securely initialize the nvs partitions,
+     // nvs_flash_secure_init_partition() will initialize the partition only if it is not already initialized.

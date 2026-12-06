@@ -459,4 +459,14 @@ esptool.py --chip esp32c6 write_flash 0x0 matter-air-quality-esp32c6-8mb-v1.0.0-
 
 To update only the application while keeping the commissioning data, flash `…-app.bin` at `0x20000`. For Matter OTA updates, provide the `…-ota.bin` file of the same flash size variant to an OTA provider. Its software version is derived from the release tag and must be higher than the version running on the device.
 
+### NVS encryption
+
+NVS encryption is enabled with the HMAC-based scheme (`CONFIG_NVS_SEC_KEY_PROTECT_USING_HMAC`, eFuse key ID 0), so no `nvs_keys` partition is used. On the first boot the firmware generates a random HMAC key and burns it into eFuse block `KEY0` — this is irreversible. Check before flashing that `KEY0` is unused (or already holds an `HMAC_UP` key):
+
+```
+espefuse.py --chip esp32c6 summary
+```
+
+Matter itself only supports the `nvs_keys` scheme; `patches/connectedhomeip-nvs-hmac.patch` adds HMAC support and is applied automatically by the CI build (see `patches/README.md` for local builds).
+
 Note: The firmware uses Espressif's test device attestation certificates. Controllers such as Apple Home, Google Home or Home Assistant will show an "uncertified device" warning during commissioning, which you have to confirm. The pairing code is printed on the serial console at startup.

@@ -60,7 +60,8 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ${{ env.ESP_MATTER_PATH }}
-          key: esp-matter-${{ env.ESP_MATTER_REF }}-${{ env.IDF_IMAGE }}-v${{ env.ESP_MATTER_CACHE_VERSION }}
+          # patches/ are applied to the cached tree, so they are part of the key
+          key: esp-matter-${{ env.ESP_MATTER_REF }}-${{ env.IDF_IMAGE }}-v${{ env.ESP_MATTER_CACHE_VERSION }}-${{ hashFiles('patches/**') }}
 
       - name: Checkout esp-matter
         if: steps.esp-matter-cache.outputs.cache-hit != 'true'
@@ -78,6 +79,12 @@ jobs:
           # conflicts with pigweed's protobuf~=5.28.2 pin at this commit.
           # Pin it to the version pigweed itself uses.
           echo "googleapis-common-protos==1.65.0" >> scripts/setup/constraints.txt
+          # Local patches for connectedhomeip (see patches/README.md)
+          for p in "$GITHUB_WORKSPACE"/patches/connectedhomeip-*.patch; do
+            [ -e "$p" ] || continue
+            echo "Applying $(basename "$p")"
+            git apply "$p"
+          done
           echo "esp-matter: $(git -C "$ESP_MATTER_PATH" rev-parse --short HEAD)"
 
       - name: Install esp-matter
