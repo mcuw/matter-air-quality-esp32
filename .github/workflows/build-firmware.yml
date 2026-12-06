@@ -1,0 +1,127 @@
+name: Build firmware
+
+on:
+  push:
+    branches: [build]
+    paths-ignore:
+      - 'README.md'
+      - 'images/**'
+      - '.vscode/**'
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  IDF_TARGET: esp32c6
+  # esp-matter branch/tag/commit to build against.
+  # release/v1.4 requires ESP-IDF v5.4.1 (see container image below).
+  ESP_MATTER_REF: release/v1.4
+  ESP_MATTER_PATH: /opt/espressif/esp-matter
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: espressif/idf:v5.4.1
+
+    steps:
+      - name: Install system dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            git wget curl unzip pkg-config ninja-build \
+            autoconf automake libtool \
+            libglib2.0-dev libdbus-1-dev libavahi-client-dev libssl-dev \
+            libgirepository1.0-dev libcairo2-dev libreadline-dev
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # Full history + tags so `git describe` yields a proper version
+          fetch-depth: 0
+
+      - name: Mark workspace as safe for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Checkout esp-matter
+        run: |
+          mkdir -p "$ESP_MATTER_PATH"
+          cd "$ESP_MATTER_PATH"
+          git init
+          git remote add origin https://github.com/espressif/esp-matter.git
+          git fetch origin --depth=1 "$ESP_MATTER_REF"
+          git checkout FETCH_HEAD
+          git submodule update --init --depth=1
+          cd connectedhomeip/connectedhomeip
+          ./scripts/checkout_submodules.py --platform esp32 linux --shallow
+          echo "esp-matter: $(git -C "$ESP_MATTER_PATH" rev-parse --short HEAD)"
+
+      - name: Install esp-matter
+        shell: bash
+        run: |
+          export IDF_PATH_FORCE=1
+          . "$IDF_PATH/export.sh"
+          cd "$ESP_MATTER_PATH"
+          ./install.sh --no-host-tool
+
+      - name: Determine version
+        id: version
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "release" ]; then
+            VERSION="${{ github.event.release.tag_name }}"
+          else
+            VERSION="$(git describe --tags --always 2>/dev/null || echo dev)"
+          fi
+          # Matter OTA needs a monotonically increasing numeric SoftwareVersion.
+          # Derive it from the semver tag: v1.2.3 -> 10203. Fallback: 1.
+          if [[ "$VERSION" =~ ^v?([0-9]+)\.([0-9]+)(\.([0-9]+))? ]]; then
+            MAJOR=${BASH_REMATCH[1]}; MINOR=${BASH_REMATCH[2]}; PATCH=${BASH_REMATCH[4]:-0}
+            VERSION_NUMBER=$((10#$MAJOR * 10000 + 10#$MINOR * 100 + 10#$PATCH))
+          else
+            VERSION_NUMBER=1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "version_number=$VERSION_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "Version: $VERSION (number $VERSION_NUMBER)"
+
+      - name: Build firmware
+        shell: bash
+        run: |
+          export IDF_PATH_FORCE=1
+          . "$IDF_PATH/export.sh"
+          . "$ESP_MATTER_PATH/export.sh"
+          idf.py set-target "$IDF_TARGET"
+          idf.py \
+            -DCLI_PROJECT_VER="${{ steps.version.outputs.version }}" \
+            -DCLI_PROJECT_VER_NUMBER="${{ steps.version.outputs.version_number }}" \
+            build
+          idf.py merge-bin
+
+      - name: Collect artifacts
+        shell: bash
+        run: |
+          NAME="matter-air-quality-${IDF_TARGET}-${{ steps.version.outputs.version }}"
+          mkdir -p dist
+          cp build/merged-binary.bin             "dist/${NAME}-merged.bin"
+          cp build/matter-air-quality.bin        "dist/${NAME}-app.bin"
+          cp build/bootloader/bootloader.bin     "dist/${NAME}-bootloader.bin"
+          cp build/partition_table/partition-table.bin "dist/${NAME}-partition-table.bin"
+          cp build/ota_data_initial.bin          "dist/${NAME}-ota-data-initial.bin" 2>/dev/null || true
+          cp build/flasher_args.json             "dist/${NAME}-flasher_args.json"
+          ls -l dist
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ env.IDF_TARGET }}
+          path: dist/*
+
+      - name: Attach binaries to release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
