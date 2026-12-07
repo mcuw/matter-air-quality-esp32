@@ -13,6 +13,8 @@ on:
 
 permissions:
   contents: write
+  # needed to delete superseded ccache caches
+  actions: write
 
 env:
   IDF_TARGET: esp32c6
@@ -24,7 +26,10 @@ env:
   ESP_MATTER_PATH: /opt/espressif/esp-matter
   IDF_IMAGE: espressif/idf:v5.4.1
   # Bump to invalidate the esp-matter cache (e.g. after changing setup steps)
-  ESP_MATTER_CACHE_VERSION: 1
+  ESP_MATTER_CACHE_VERSION: 2
+  # Compiler cache (also used for the Matter GN build, see patches/)
+  CCACHE_DIR: /opt/ccache
+  CCACHE_MAXSIZE: 500M
 
 jobs:
   build:
@@ -45,7 +50,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends \
-            git wget curl unzip zstd pkg-config ninja-build build-essential \
+            git wget curl unzip zstd ccache pkg-config ninja-build build-essential \
             python3-dev python3-venv libffi-dev libssl-dev
 
       - name: Checkout
@@ -62,8 +67,8 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ${{ env.ESP_MATTER_PATH }}
-          # patches/ are applied to the cached tree, so they are part of the key
-          key: esp-matter-${{ env.ESP_MATTER_REF }}-${{ env.IDF_IMAGE }}-v${{ env.ESP_MATTER_CACHE_VERSION }}-${{ hashFiles('patches/**') }}
+          # The cached tree is unpatched; patches/ are applied on every run
+          key: esp-matter-${{ env.ESP_MATTER_REF }}-${{ env.IDF_IMAGE }}-v${{ env.ESP_MATTER_CACHE_VERSION }}
 
       - name: Checkout esp-matter
         if: steps.esp-matter-cache.outputs.cache-hit != 'true'
@@ -81,12 +86,6 @@ jobs:
           # conflicts with pigweed's protobuf~=5.28.2 pin at this commit.
           # Pin it to the version pigweed itself uses.
           echo "googleapis-common-protos==1.65.0" >> scripts/setup/constraints.txt
-          # Local patches for connectedhomeip (see patches/README.md)
-          for p in "$GITHUB_WORKSPACE"/patches/connectedhomeip-*.patch; do
-            [ -e "$p" ] || continue
-            echo "Applying $(basename "$p")"
-            git apply "$p"
-          done
           echo "esp-matter: $(git -C "$ESP_MATTER_PATH" rev-parse --short HEAD)"
 
       - name: Install esp-matter
@@ -110,6 +109,25 @@ jobs:
         with:
           path: ${{ env.ESP_MATTER_PATH }}
           key: ${{ steps.esp-matter-cache.outputs.cache-primary-key }}
+
+      - name: Apply connectedhomeip patches
+        run: |
+          # Local patches (see patches/README.md); applied after saving the
+          # cache so patch changes don't invalidate the esp-matter cache
+          cd "$ESP_MATTER_PATH/connectedhomeip/connectedhomeip"
+          for p in "$GITHUB_WORKSPACE"/patches/connectedhomeip-*.patch; do
+            [ -e "$p" ] || continue
+            echo "Applying $(basename "$p")"
+            git apply "$p"
+          done
+
+      - name: Restore ccache
+        id: ccache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-${{ matrix.flash_size }}-${{ matrix.nvs }}-${{ github.run_id }}
+          restore-keys: ccache-${{ matrix.flash_size }}-${{ matrix.nvs }}-
 
       - name: Determine version
         id: version
@@ -142,15 +160,40 @@ jobs:
           if [ "${{ matrix.flash_size }}" != "8mb" ]; then DEFAULTS="$DEFAULTS;sdkconfig.flash_${{ matrix.flash_size }}"; fi
           if [ "${{ matrix.nvs }}" = "nvsenc" ]; then DEFAULTS="$DEFAULTS;sdkconfig.nvs_encrypted"; fi
           echo "SDKCONFIG_DEFAULTS=$DEFAULTS"
+          ccache --zero-stats
           idf.py -D SDKCONFIG_DEFAULTS="$DEFAULTS" set-target "$IDF_TARGET"
-          idf.py \
+          idf.py --ccache \
             -D SDKCONFIG_DEFAULTS="$DEFAULTS" \
             -DCLI_PROJECT_VER="${{ steps.version.outputs.version }}" \
             -DCLI_PROJECT_VER_NUMBER="${{ steps.version.outputs.version_number }}" \
             build
           idf.py merge-bin
+          ccache --show-stats
           echo "Effective flash and NVS settings:"
           grep -E '^CONFIG_ESPTOOLPY_FLASHSIZE=|^CONFIG_PARTITION_TABLE_CUSTOM_FILENAME=|^# CONFIG_NVS_ENCRYPTION is not set|^CONFIG_NVS_(ENCRYPTION|SEC_)' sdkconfig
+
+      - name: Save ccache
+        if: always() && steps.ccache.outcome == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ${{ steps.ccache.outputs.cache-primary-key }}
+
+      - name: Delete superseded ccache caches
+        if: always() && steps.ccache.outcome == 'success'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP: ${{ steps.ccache.outputs.cache-primary-key }}
+          PREFIX: ccache-${{ matrix.flash_size }}-${{ matrix.nvs }}-
+        run: |
+          API="https://api.github.com/repos/${{ github.repository }}/actions/caches"
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" "$API?key=$PREFIX&per_page=100" \
+            | python3 -c 'import json,sys; [print(c["id"]) for c in json.load(sys.stdin)["actions_caches"] if c["key"] != sys.argv[1]]' "$KEEP" \
+            | while read -r id; do
+                echo "Deleting cache $id"
+                curl -fsSL -X DELETE -H "Authorization: Bearer $GH_TOKEN" "$API/$id" || true
+              done
 
       - name: Collect artifacts
         shell: bash

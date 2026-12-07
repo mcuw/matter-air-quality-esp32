@@ -1,0 +1,21 @@
+diff --git a/config/esp32/components/chip/CMakeLists.txt b/config/esp32/components/chip/CMakeLists.txt
+index 1bb23e0..3d9f2ac 100644
+--- a/config/esp32/components/chip/CMakeLists.txt
++++ b/config/esp32/components/chip/CMakeLists.txt
+@@ -75,6 +75,16 @@ endif()
+ chip_gn_arg_append("esp32_ar"              "\"${CMAKE_AR}\"")
+ chip_gn_arg_append("esp32_cc"              "\"${CMAKE_C_COMPILER}\"")
+ chip_gn_arg_append("esp32_cxx"             "\"${CMAKE_CXX_COMPILER}\"")
++
++# Use ccache for the Matter (GN) build too when the IDF build has it enabled
++# (idf.py --ccache / -DCCACHE_ENABLE=1). The IDF only sets the launcher for
++# its own CMake targets.
++if(CCACHE_ENABLE)
++    find_program(CHIP_CCACHE_PROGRAM ccache)
++    if(CHIP_CCACHE_PROGRAM)
++        chip_gn_arg_append("pw_command_launcher" "\"${CHIP_CCACHE_PROGRAM}\"")
++    endif()
++endif()
+ chip_gn_arg_append("esp32_cpu"             "\"esp32\"")
+ chip_gn_arg_bool("is_debug"                ${is_debug})
+ 
