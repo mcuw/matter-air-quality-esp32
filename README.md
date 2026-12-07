@@ -1,4 +1,6 @@
 # Building a Matter over Thread Accessory Device based on the Espressif ESP32-C6-DEVKITC-1-N8 Dev Kit board
+
+### Fork by: [mcuw](https://github.com/mcuw)
 ### Author: [Olav Tollefsen](https://www.linkedin.com/in/olavtollefsen/)
 
 ## Introduction
@@ -10,9 +12,12 @@ This article shows how to build a Matter Air Quality sensor with an ESP32-C6-DEV
 
 ### What you will need
 
-- A Mac computer as the development workstation
-- Espressif ESP32-C6-DEVKITC-1-N8 Dev Kit board
+- A computer as the development workstation
+- Espressif ESP32-C6-DEVKITC-1-N8/ -N16 Dev Kit board
 - Sensirion SEN66 air quality sensor
+
+<details>
+<summary><h3>Install on MacOS</h3></summary>
 
 ## Install prerequisites
 
@@ -39,12 +44,18 @@ python3 --version
 ```
 brew install cmake ninja dfu-util
 ```
+</details>
 
-### Install Visual Studio Code
+
+<details>
+<summary><h3>Install Visual Studio Code</h3></summary>
 
 Visit https://code.visualstudio.com/download and follow the instructions to download and install Visual Studio Code.
+</details>
 
-### Install ESP-IDF
+
+<details>
+<summary><h3>Install ESP-IDF</h3></summary>
 
 The documentation for the ESP-IDF Extension for Visual Studio Code can be found here:
 
@@ -67,8 +78,11 @@ Select the Express Setup Mode
 Select version of ESP-IDF that is recommended here https://github.com/espressif/esp-matter and click "Install":
 
 ![ESP-IDF Installation Settings](./images/esp-idf-installation-settings.png)
+</details>
 
-### Install ESP-Matter
+
+<details>
+<summary><h3>Install Matter</h3></summary>
 
 Note! Make sure you have an folder open in Visual Studio Code before installing ESP-Matter. Otherwise the installation will fail with an error about a missing workspace.
 
@@ -77,8 +91,11 @@ Select the Espressif ESP-IDF extension in the Visual Studio Code menu, expand th
 ![ESP-IDF Setup Mode](./images/install-esp-matter.png)
 
 Select the default options.
+</details>
 
-## Create a new project based on the light example
+
+<details>
+<summary><h3>Create a new project based on the light example</h3></summary>
 
 Click on "Show examples".
 
@@ -95,6 +112,7 @@ Click on the "light" example in the list of example applications.
 Click "Select location for creating light project":
 
 ![Select Location For Creating Project](./images/set-location-for-creating-project.png)
+</details>
 
 ## Select Flash Method
 
@@ -108,7 +126,9 @@ Click "Select location for creating light project":
 
 ![Set Expressif Device Target](./images/set-expressif-device-target.png)
 
-## Configure OpenOCD (for debugging)
+
+<details>
+<summary><h3>Configure OpenOCD (for debugging)</h3></summary>
 
 Select this menu choice from Visual Studio Code:
 
@@ -119,6 +139,7 @@ Select the "ESP-IDF: Select OpenOCD Board Configuration":
 ![Select OpenOCD Board Configuration](./images/select-debug-configuration.png)
 
 Note! To use the JTAG debugging connect the USB-C cable to the right USB-port on the ESP32-C6 dev kit.
+</details>
 
 ## Change settings from WiFi to Thread
 
