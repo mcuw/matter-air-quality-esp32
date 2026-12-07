@@ -7,7 +7,7 @@ on:
       - 'README.md'
       - 'images/**'
       - '.vscode/**'
-      - '.github/workflows/FUNDING.yml'
+      - '.github/FUNDING.yml'
   release:
     types: [published]
   workflow_dispatch:
