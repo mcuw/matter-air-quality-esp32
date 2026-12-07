@@ -143,15 +143,16 @@ Note! To use the JTAG debugging connect the USB-C cable to the right USB-port on
 
 ## Change settings from WiFi to Thread
 
-Note! You don't need to create this file if you base your project on the "light" example, since it's already created for you.
+The Thread configuration is already part of this repository — you don't need to create any extra sdkconfig file. ESP-IDF automatically loads these files (also when additional overlays are passed via `SDKCONFIG_DEFAULTS`):
 
-Create a new text file named "sdkconfig.defaults.c6_thread"
+| File | Contents |
+|---|---|
+| `sdkconfig.defaults` | Common settings: 8 MB flash and partition table, BLE (NimBLE) for commissioning, OTA requestor and OTA image, `CONFIG_MBEDTLS_HKDF_C`, Matter clusters |
+| `sdkconfig.defaults.esp32c6` | Target-specific settings, loaded automatically for `esp32c6`: OpenThread, LwIP and mDNS settings for Thread, NimBLE tuning, Wi-Fi station and AP disabled, board button/LED pins |
 
-Add the following content:
+The Thread-relevant settings in `sdkconfig.defaults.esp32c6`:
 
 ```
-CONFIG_IDF_TARGET="esp32c6"
-
 # libsodium
 CONFIG_LIBSODIUM_USE_MBEDTLS_SHA=y
 
@@ -181,22 +182,22 @@ CONFIG_LWIP_MULTICAST_PING=y
 CONFIG_USE_MINIMAL_MDNS=n
 CONFIG_ENABLE_EXTENDED_DISCOVERY=y
 
-# Disable STA for ESP32C6
+# Disable WiFi (Thread only)
 CONFIG_ENABLE_WIFI_STATION=n
-
-# Enable HKDF in mbedtls
-CONFIG_MBEDTLS_HKDF_C=y
+CONFIG_ENABLE_WIFI_AP=n
 ```
 
 ![Open ESP-IDF Terminal](./images/open-esp-idf-terminal.png)
 
-```
-CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
-```
+Set the target in the ESP-IDF terminal (this creates `sdkconfig` from the defaults files above):
 
 ```
-idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults.c6_thread" set-target esp32c6
+idf.py set-target esp32c6
 ```
+
+For other flash sizes or encrypted NVS, see [Prebuilt firmware from GitHub Actions](#prebuilt-firmware-from-github-actions).
+
+To commission the device you need a Thread border router in your network (e.g. Apple HomePod/Apple TV, Google Nest Hub, or Home Assistant with a Thread radio).
 
 ## Connect the hardware
 

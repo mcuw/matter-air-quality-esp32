@@ -169,8 +169,9 @@ jobs:
             build
           idf.py merge-bin
           ccache --show-stats
-          echo "Effective flash and NVS settings:"
+          echo "Effective flash, NVS and network settings:"
           grep -E '^CONFIG_ESPTOOLPY_FLASHSIZE=|^CONFIG_PARTITION_TABLE_CUSTOM_FILENAME=|^# CONFIG_NVS_ENCRYPTION is not set|^CONFIG_NVS_(ENCRYPTION|SEC_)' sdkconfig
+          grep -E '^(# )?CONFIG_(OPENTHREAD_(ENABLED|SRP_CLIENT|DNS_CLIENT|FTD|MTD)|ENABLE_WIFI_(STATION|AP)|BT_NIMBLE_ENABLED|USE_MINIMAL_MDNS)[ =]' sdkconfig
 
       - name: Save ccache
         if: always() && steps.ccache.outcome == 'success'
