@@ -144,7 +144,8 @@ jobs:
             -DCLI_PROJECT_VER_NUMBER="${{ steps.version.outputs.version_number }}" \
             build
           idf.py merge-bin
-          grep -E '^CONFIG_ESPTOOLPY_FLASHSIZE=|^CONFIG_PARTITION_TABLE_CUSTOM_FILENAME=' sdkconfig
+          echo "Effective flash and NVS settings:"
+          grep -E '^CONFIG_ESPTOOLPY_FLASHSIZE=|^CONFIG_PARTITION_TABLE_CUSTOM_FILENAME=|^# CONFIG_NVS_ENCRYPTION is not set|^CONFIG_NVS_(ENCRYPTION|SEC_)' sdkconfig
 
       - name: Collect artifacts
         shell: bash
