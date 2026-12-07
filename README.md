@@ -438,22 +438,27 @@ The firmware is built automatically by GitHub Actions (`.github/workflows/build-
 - Every push to the `build` branch uploads the binaries as a workflow artifact named `firmware-esp32c6` (Actions → select the run → *Artifacts*).
 - Every published GitHub release (e.g. tag `v1.0.0`) attaches the binaries to the release. The tag is used as firmware version and to derive the Matter OTA software version number (`v1.2.3` → `10203`).
 
-The firmware is built in three flash size variants: `4mb`, `8mb` (ESP32-C6-DevKitC-1-N8) and `16mb`. Choose the variant matching the flash chip of your board — the size is part of every file name (e.g. `matter-air-quality-esp32c6-8mb-v1.0.0-merged.bin`) and of the artifact name (`firmware-esp32c6-8mb`). The variants differ only in the partition table: larger flash gives larger OTA app slots.
+The firmware is built in four variants — two flash sizes times two NVS modes. Choose the variant matching your board; flash size and NVS mode are part of every file name (e.g. `matter-air-quality-esp32c6-8mb-plain-v1.0.0-merged.bin`) and of the artifact name (`firmware-esp32c6-8mb-plain`).
 
-| Variant | Partition table | OTA app slot size |
+| Flash size | Partition table | OTA app slot size |
 |---|---|---|
-| `4mb` | `partitions.csv` | 1.875 MB |
-| `8mb` | `partitions_8mb.csv` | 3.875 MB |
+| `8mb` (default, ESP32-C6-DevKitC-1-N8) | `partitions.csv` | 3.875 MB |
 | `16mb` | `partitions_16mb.csv` | 7.875 MB |
 
-To build a variant locally:
+| NVS mode | Description |
+|---|---|
+| `plain` (default) | NVS is not encrypted |
+| `nvsenc` | NVS encryption with the HMAC-based scheme — see [NVS encryption](#nvs-encryption) |
+
+The variants cannot be switched by OTA: changing flash layout or NVS mode requires `erase_flash` and re-commissioning.
+
+To build a variant locally, stack the overlay files on top of `sdkconfig.defaults` (without `SDKCONFIG_DEFAULTS` you get `8mb` + `plain`):
 
 ```
-idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.flash_8mb" set-target esp32c6
-idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.flash_8mb" build
+# 16 MB flash, encrypted NVS
+idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.flash_16mb;sdkconfig.nvs_encrypted" set-target esp32c6
+idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.flash_16mb;sdkconfig.nvs_encrypted" build
 ```
-
-Without `SDKCONFIG_DEFAULTS` the 4 MB layout is used.
 
 The following files are produced per variant:
 
@@ -473,16 +478,16 @@ For a first-time installation, erase the flash and write the merged image at off
 
 ```
 esptool.py --chip esp32c6 erase_flash
-esptool.py --chip esp32c6 write_flash 0x0 matter-air-quality-esp32c6-8mb-v1.0.0-merged.bin
+esptool.py --chip esp32c6 write_flash 0x0 matter-air-quality-esp32c6-8mb-plain-v1.0.0-merged.bin
 ```
 
 `erase_flash` also removes existing Matter commissioning data stored in NVS. Alternatively, you can flash the merged image from the browser using [ESP Launchpad / esptool-js](https://espressif.github.io/esptool-js/) at offset `0x0`.
 
-To update only the application while keeping the commissioning data, flash `…-app.bin` at `0x20000`. For Matter OTA updates, provide the `…-ota.bin` file of the same flash size variant to an OTA provider. Its software version is derived from the release tag and must be higher than the version running on the device.
+To update only the application while keeping the commissioning data, flash `…-app.bin` at `0x20000`. For Matter OTA updates, provide the `…-ota.bin` file of the same variant (flash size and NVS mode) to an OTA provider. Its software version is derived from the release tag and must be higher than the version running on the device.
 
 ### NVS encryption
 
-NVS encryption is enabled with the HMAC-based scheme (`CONFIG_NVS_SEC_KEY_PROTECT_USING_HMAC`, eFuse key ID 0), so no `nvs_keys` partition is used. On the first boot the firmware generates a random HMAC key and burns it into eFuse block `KEY0` — this is irreversible. Check before flashing that `KEY0` is unused (or already holds an `HMAC_UP` key):
+The `nvsenc` variants (overlay `sdkconfig.nvs_encrypted`) enable NVS encryption with the HMAC-based scheme (`CONFIG_NVS_SEC_KEY_PROTECT_USING_HMAC`, eFuse key ID 0), so no `nvs_keys` partition is used. On the first boot the firmware generates a random HMAC key and burns it into eFuse block `KEY0` — this is irreversible. Check before flashing that `KEY0` is unused (or already holds an `HMAC_UP` key):
 
 ```
 espefuse.py --chip esp32c6 summary

@@ -1,5 +1,5 @@
 # Flash
-CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
 
 # Use a custom partition table
 CONFIG_PARTITION_TABLE_CUSTOM=y
@@ -46,10 +46,3 @@ CONFIG_SUPPORT_RELATIVE_HUMIDITY_MEASUREMENT_CLUSTER=y
 # header (VID, PID, PROJECT_VER_NUMBER, PROJECT_VER)
 CONFIG_CHIP_OTA_IMAGE_BUILD=y
 
-# NVS encryption, HMAC-based scheme (no nvs_keys partition).
-# On first boot a random HMAC key is generated and burned into eFuse KEY0
-# (irreversible) if that key block is still empty.
-# Matter needs patches/connectedhomeip-nvs-hmac.patch for this scheme.
-CONFIG_NVS_ENCRYPTION=y
-CONFIG_NVS_SEC_KEY_PROTECT_USING_HMAC=y
-CONFIG_NVS_SEC_HMAC_EFUSE_KEY_ID=0

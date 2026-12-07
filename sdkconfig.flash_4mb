@@ -1,5 +1,0 @@
-# 4MB flash variant. Usage:
-#   idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.flash_4mb" build
-# (sdkconfig.defaults.esp32c6 is still applied automatically for the target)
-CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
-CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
