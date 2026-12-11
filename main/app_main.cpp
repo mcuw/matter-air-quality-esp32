@@ -24,6 +24,8 @@
 
 #include <app/server/CommissioningWindowManager.h>
 #include <app/server/Server.h>
+#include <platform/CHIPDeviceLayer.h>
+#include <setup_payload/OnboardingCodesUtil.h>
 
 #ifdef CONFIG_ENABLE_SET_CERT_DECLARATION_API
 #include <esp_matter_providers.h>
@@ -111,6 +113,48 @@ void StartUpdateSensorsTimer()
     ESP_LOGI(TAG, "Update sensors timer started.");
 }
 
+// The Matter SDK prints the onboarding codes with ChipLogProgress, which is
+// compiled out when CONFIG_CHIP_LOG_DEFAULT_LEVEL is below "progress".
+// Print them via ESP_LOG so they stay visible on the serial console.
+static void PrintPairingCodes()
+{
+    using namespace chip;
+    const RendezvousInformationFlags flags(RendezvousInformationFlag::kBLE);
+
+    char qrCodeBuffer[128];
+    char manualCodeBuffer[32];
+    char qrCodeUrl[256];
+    MutableCharSpan qrCode(qrCodeBuffer);
+    MutableCharSpan manualCode(manualCodeBuffer);
+
+    DeviceLayer::PlatformMgr().LockChipStack();
+    CHIP_ERROR qrErr     = GetQRCode(qrCode, flags);
+    CHIP_ERROR manualErr = GetManualPairingCode(manualCode, flags);
+    DeviceLayer::PlatformMgr().UnlockChipStack();
+
+    if (manualErr == CHIP_NO_ERROR)
+    {
+        ESP_LOGI(TAG, "Manual pairing code: [%.*s]", static_cast<int>(manualCode.size()), manualCode.data());
+    }
+    else
+    {
+        ESP_LOGE(TAG, "Getting manual pairing code failed: %" CHIP_ERROR_FORMAT, manualErr.Format());
+    }
+
+    if (qrErr == CHIP_NO_ERROR)
+    {
+        ESP_LOGI(TAG, "SetupQRCode: [%.*s]", static_cast<int>(qrCode.size()), qrCode.data());
+        if (GetQRCodeUrl(qrCodeUrl, sizeof(qrCodeUrl), qrCode) == CHIP_NO_ERROR)
+        {
+            ESP_LOGI(TAG, "QR code URL: %s", qrCodeUrl);
+        }
+    }
+    else
+    {
+        ESP_LOGE(TAG, "Getting QR code failed: %" CHIP_ERROR_FORMAT, qrErr.Format());
+    }
+}
+
 extern "C" void app_main()
 {
     esp_err_t err = ESP_OK;
@@ -175,6 +219,8 @@ extern "C" void app_main()
     /* Matter start */
     err = matterNode->StartMatter();
     ABORT_APP_ON_FAILURE(err == ESP_OK, ESP_LOGE(TAG, "Failed to start Matter, err:%d", err));
+
+    PrintPairingCodes();
 
     StartUpdateSensorsTimer();
 

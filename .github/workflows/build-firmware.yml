@@ -170,9 +170,17 @@ jobs:
             build
           idf.py merge-bin
           ccache --show-stats
+          # Size report (also shown in the job summary)
+          {
+            echo "### Firmware size (${{ matrix.flash_size }}, ${{ matrix.nvs }})"
+            echo '```'
+            idf.py size
+            idf.py size-components 2>/dev/null | head -45
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
           echo "Effective flash, NVS and network settings:"
           grep -E '^CONFIG_ESPTOOLPY_FLASHSIZE=|^CONFIG_PARTITION_TABLE_CUSTOM_FILENAME=|^# CONFIG_NVS_ENCRYPTION is not set|^CONFIG_NVS_(ENCRYPTION|SEC_)' sdkconfig
-          grep -E '^(# )?CONFIG_(OPENTHREAD_(ENABLED|SRP_CLIENT|DNS_CLIENT|FTD|MTD)|ENABLE_WIFI_(STATION|AP)|BT_NIMBLE_ENABLED|USE_MINIMAL_MDNS)[ =]' sdkconfig
+          grep -E '^(# )?CONFIG_(OPENTHREAD_(ENABLED|SRP_CLIENT|DNS_CLIENT|FTD|MTD)|ENABLE_WIFI_(STATION|AP)|BT_NIMBLE_ENABLED|USE_MINIMAL_MDNS|ENABLE_CHIP_SHELL|CHIP_LOG_DEFAULT_LEVEL)[ =]' sdkconfig
 
       - name: Save ccache
         if: always() && steps.ccache.outcome == 'success'
