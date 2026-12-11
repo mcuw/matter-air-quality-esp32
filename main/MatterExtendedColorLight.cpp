@@ -23,6 +23,9 @@ std::shared_ptr<MatterExtendedColorLight> MatterExtendedColorLight::CreateEndpoi
     }
 
     extended_color_light::config_t light_config;
+    // Default to ON on first boot so the air quality indicator is visible out of the box.
+    // OnOff is non-volatile, so a user's OFF choice (e.g. via Home Assistant) is restored after reboot.
+    light_config.on_off.on_off = true;
     light_config.on_off.features.lighting.start_up_on_off = nullptr;
     light_config.level_control.features.lighting.start_up_current_level = nullptr;
     light_config.color_control.color_mode = (uint8_t)ColorControl::ColorMode::kCurrentHueAndCurrentSaturation;

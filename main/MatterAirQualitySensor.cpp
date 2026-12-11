@@ -306,9 +306,11 @@ void MatterAirQualitySensor::SetLightByAirQuality(AirQualityEnum airQuality)
             return;
     }
 
-    m_lightEndpoint->SetLightOnOff(true);
-        m_lightEndpoint->SetLightColorHSV(hue, saturation);
-    m_lightEndpoint->SetLightLevelPercent(lightLevelPercent);  
+    // Only update color and level. Do not touch the OnOff attribute here:
+    // the user may have switched the light off (e.g. via Home Assistant) and
+    // that state must be preserved across periodic sensor updates.
+    m_lightEndpoint->SetLightColorHSV(hue, saturation);
+    m_lightEndpoint->SetLightLevelPercent(lightLevelPercent);
 }
 
 AirQualityEnum MatterAirQualitySensor::ClassifyAirQualityByCO2()
