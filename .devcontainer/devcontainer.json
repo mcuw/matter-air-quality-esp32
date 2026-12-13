@@ -16,10 +16,14 @@
     "source=matter-air-quality-ccache,target=/opt/ccache,type=volume"
   ],
 
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/${localWorkspaceFolderBasename},type=bind",
+  "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
+
   // USB serial access for flashing/monitoring (Linux hosts only).
   // Docker Desktop on Windows/macOS cannot pass USB devices through,
   // see .devcontainer/README.md for alternatives.
   "runArgs": [
+    "--security-opt", "label=disable",
     "--device-cgroup-rule=c 166:* rmw",
     "--device-cgroup-rule=c 188:* rmw",
     "-v", "/dev:/dev"
