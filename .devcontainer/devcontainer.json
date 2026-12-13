@@ -1,0 +1,54 @@
+{
+  "name": "ESP-IDF 5.4.1 + esp-matter",
+  "build": {
+    // Context = repo root, so the Dockerfile can COPY patches/
+    "context": "..",
+    "dockerfile": "Dockerfile",
+    "args": {
+      // Keep in sync with .github/workflows/build-firmware.yml
+      "IDF_VERSION": "v5.4.1",
+      "ESP_MATTER_REF": "d25e5de7c976ad7efb7965e50f674ac3115f1bb9"
+    }
+  },
+
+  // Persist the compiler cache across container rebuilds
+  "mounts": [
+    "source=matter-air-quality-ccache,target=/opt/ccache,type=volume"
+  ],
+
+  // USB serial access for flashing/monitoring (Linux hosts only).
+  // Docker Desktop on Windows/macOS cannot pass USB devices through,
+  // see .devcontainer/README.md for alternatives.
+  "runArgs": [
+    "--device-cgroup-rule=c 166:* rmw",
+    "--device-cgroup-rule=c 188:* rmw",
+    "-v", "/dev:/dev"
+  ],
+
+  "remoteUser": "root",
+
+  "postCreateCommand": "git config --global --add safe.directory '*'",
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "espressif.esp-idf-extension",
+        "ms-vscode.cpptools",
+        "ms-vscode.cmake-tools"
+      ],
+      "settings": {
+        "terminal.integrated.defaultProfile.linux": "bash",
+        "idf.espIdfPath": "/opt/esp/idf",
+        "idf.toolsPath": "/opt/esp",
+        "idf.gitPath": "/usr/bin/git",
+        "idf.adapterTargetName": "esp32c6",
+        "idf.customExtraVars": {
+          "ESP_MATTER_PATH": "/opt/espressif/esp-matter"
+        },
+        "idf.showOnboardingOnInit": false,
+        "cmake.configureOnOpen": false,
+        "C_Cpp.default.compileCommands": "${workspaceFolder}/build/compile_commands.json"
+      }
+    }
+  }
+}
