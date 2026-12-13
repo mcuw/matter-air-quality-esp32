@@ -175,7 +175,11 @@ jobs:
             echo "### Firmware size (${{ matrix.flash_size }}, ${{ matrix.nvs }})"
             echo '```'
             idf.py size
-            idf.py size-components 2>/dev/null | head -45
+            # Don't pipe idf.py into head: head closes the pipe early and
+            # Python exits with 120 (BrokenPipeError), failing the step under
+            # pipefail depending on timing.
+            idf.py size-components > size-components.txt 2>/dev/null || true
+            head -45 size-components.txt
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
           echo "Effective flash, NVS and network settings:"
