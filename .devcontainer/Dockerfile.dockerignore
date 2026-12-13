@@ -1,0 +1,4 @@
+# Build context is the repo root: only send what the Dockerfile needs
+*
+!patches/
+!.devcontainer/esp-env.sh
